@@ -6,6 +6,8 @@
 #'
 #' `brhub_title()` 등 10개 바로가기 함수는 `type` 만 고정한 것이다.
 #' `brhub()` 는 인자가 빠져 있으면 메뉴로 종류와 주소를 묻는다.
+#' 주소가 여러 개 담긴 데이터프레임은 [brhub_bind()] 를 쓴다
+#' (`brhub(df)` 로도 된다).
 #'
 #' 서버는 한 번에 100건까지만 주므로 자동으로 페이지를 넘기며 받는다.
 #' 번지 없이 동 전체를 받거나 대단지의 전유부·주택가격을 받으면 수만 건이
@@ -121,10 +123,21 @@ brhub_get <- function(type, address = NULL,
 }
 
 #' @rdname brhub_get
-#' @param ... [brhub_get()] 에 그대로 전달되는 인자.
+#' @param x `brhub()` 전용. 대장 종류(`type`) 문자열, 또는 주소 열이 있는
+#'   데이터프레임 (이 경우 [brhub_bind()] 로 넘어간다). 생략하면 메뉴로 묻는다.
+#' @param ... [brhub_get()] (데이터프레임이면 [brhub_bind()]) 에 그대로
+#'   전달되는 인자.
 #' @export
-brhub <- function(type = NULL, address = NULL, ...) {
+brhub <- function(x = NULL, address = NULL, ...) {
+  # brhub(df, ...) — 데이터프레임을 주면 일괄 조회·결합으로 넘긴다.
+  if (is.data.frame(x)) {
+    return(brhub_bind(x, address = address, ...))
+  }
   dots <- list(...)
+  # brhub("title", ...) 와 brhub(type = "title", ...) 둘 다 받는다.
+  type <- x
+  if (is.null(type) && !is.null(dots$type)) type <- dots$type
+  dots$type <- NULL
   has_codes <- !is.null(dots$sigungu_cd) && !is.null(dots$bjdong_cd)
   if (is.null(type)) {
     if (!interactive()) {
@@ -154,7 +167,7 @@ brhub <- function(type = NULL, address = NULL, ...) {
       return(invisible(NULL))
     }
   }
-  brhub_get(type = type, address = address, ...)
+  do.call(brhub_get, c(list(type = type, address = address), dots))
 }
 
 #' @rdname brhub_get

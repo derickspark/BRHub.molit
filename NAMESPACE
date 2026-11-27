@@ -3,6 +3,7 @@
 export(brhub)
 export(brhub_atch_jibun)
 export(brhub_basis)
+export(brhub_bind)
 export(brhub_expos)
 export(brhub_expos_area)
 export(brhub_find_region)

@@ -91,8 +91,10 @@ brhub_find_region <- function(keyword, limit = 50L) {
 .resolve_region <- function(tokens) {
   hit <- .match_region(tokens)
   if (nrow(hit) == 0L) {
-    stop(sprintf("'%s' 와 일치하는 법정동이 없습니다. brhub_find_region() 으로 확인하세요.",
-                 paste(tokens, collapse = " ")), call. = FALSE)
+    stop(sprintf(paste0(
+      "'%s' 와 일치하는 법정동이 없습니다 (지번 주소만 지원, 도로명 주소 불가). ",
+      "brhub_find_region() 으로 확인하세요."),
+      paste(tokens, collapse = " ")), call. = FALSE)
   }
   if (nrow(hit) > 1L) {
     # 이름의 마지막 단어가 마지막 키워드와 정확히 같은 것 우선
@@ -114,8 +116,13 @@ brhub_find_region <- function(keyword, limit = 50L) {
   hit
 }
 
-# "서울 강남구 역삼동 736-1" / "... 산 12" → 코드 + 번지
+# "서울 강남구 역삼동 736-1" / "... 산 12" → 코드 + 번지.
+# 실제 자료의 주소는 번지 뒤에 건물명·층·괄호 설명이 붙는 일이 많으므로
+# ("... 역삼동 736번지 성홍타워 3층"), 지역명 뒤에 처음 나오는 번지 꼴
+# 단어까지만 쓰고 그 뒤는 버린다.
 .parse_address <- function(address) {
+  address <- gsub("\\([^)]*\\)", " ", as.character(address %||% ""))
+  address <- gsub(",", " ", address, fixed = TRUE)
   tokens <- .split_tokens(address)
   if (length(tokens) == 0L) {
     stop("주소가 비어 있습니다.", call. = FALSE)
@@ -123,21 +130,23 @@ brhub_find_region <- function(keyword, limit = 50L) {
   bun <- NULL
   ji <- NULL
   plat_gb_cd <- NULL
-  lot_re <- "^(산)?([0-9]+)(-([0-9]+))?(번지)?$"
-  last <- tokens[length(tokens)]
-  if (grepl(lot_re, last)) {
-    m <- regmatches(last, regexec(lot_re, last))[[1L]]
+  lot_re <- "^(\uc0b0)?([0-9]+)(-([0-9]+))?(\ubc88\uc9c0)?$"
+  is_lot <- grepl(lot_re, tokens)
+  is_lot[1L] <- FALSE
+  if (any(is_lot)) {
+    k <- which(is_lot)[1L]
+    m <- regmatches(tokens[k], regexec(lot_re, tokens[k]))[[1L]]
     is_san <- nzchar(m[2L])
     bun <- m[3L]
     ji <- if (nzchar(m[5L])) m[5L] else "0"
-    tokens <- tokens[-length(tokens)]
-    if (length(tokens) >= 1L && tokens[length(tokens)] == "산") {
+    tokens <- tokens[seq_len(k - 1L)]
+    if (length(tokens) >= 1L && tokens[length(tokens)] == "\uc0b0") {
       is_san <- TRUE
       tokens <- tokens[-length(tokens)]
     }
     plat_gb_cd <- if (is_san) "1" else "0"
   }
-  if (length(tokens) == 0L) {
+  if (length(tokens) == 0L || grepl(lot_re, tokens[1L])) {
     stop("주소에 시·군·구 / 읍·면·동 이름이 필요합니다. 예: \"강남구 역삼동 736\"",
          call. = FALSE)
   }

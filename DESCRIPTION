@@ -1,7 +1,7 @@
 Package: BRHub.molit
 Type: Package
 Title: MOLIT Building Register (건축물대장) Downloader
-Version: 0.1.0
+Version: 0.2.0
 Authors@R:
     person("Derick S.", "Park", email = "soonmai@gmail.com",
            role = c("aut", "cre"))

@@ -68,7 +68,7 @@ brhub_types <- function() {
     query,
     list(pageNo = as.character(page), numOfRows = as.character(.PAGE_SIZE))
   ))
-  req <- httr2::req_user_agent(req, "R-BRHub.molit/0.1.0")
+  req <- httr2::req_user_agent(req, "R-BRHub.molit/0.2.0")
   req <- httr2::req_timeout(req, as.numeric(timeout))
   req <- httr2::req_error(req, is_error = function(resp) FALSE)
 

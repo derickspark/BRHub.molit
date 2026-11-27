@@ -31,7 +31,7 @@ brhub_get(
   verbose = TRUE
 )
 
-brhub(type = NULL, address = NULL, ...)
+brhub(x = NULL, address = NULL, ...)
 
 brhub_title(address = NULL, ...)
 
@@ -82,7 +82,11 @@ brhub_jijigu(address = NULL, ...)
 
 \item{verbose}{\code{TRUE} (기본) 면 진행 상황 표시.}
 
-\item{...}{\code{\link[=brhub_get]{brhub_get()}} 에 그대로 전달되는 인자.}
+\item{x}{\code{brhub()} 전용. 대장 종류(\code{type}) 문자열, 또는 주소 열이 있는
+데이터프레임 (이 경우 \code{\link[=brhub_bind]{brhub_bind()}} 로 넘어간다). 생략하면 메뉴로 묻는다.}
+
+\item{...}{\code{\link[=brhub_get]{brhub_get()}} (데이터프레임이면 \code{\link[=brhub_bind]{brhub_bind()}}) 에 그대로
+전달되는 인자.}
 }
 \value{
 \code{tibble}. 컬럼은 API 응답 항목을 snake_case 로 바꾼 이름
@@ -97,6 +101,8 @@ brhub_jijigu(address = NULL, ...)
 \details{
 \code{brhub_title()} 등 10개 바로가기 함수는 \code{type} 만 고정한 것이다.
 \code{brhub()} 는 인자가 빠져 있으면 메뉴로 종류와 주소를 묻는다.
+주소가 여러 개 담긴 데이터프레임은 \code{\link[=brhub_bind]{brhub_bind()}} 를 쓴다
+(\code{brhub(df)} 로도 된다).
 
 서버는 한 번에 100건까지만 주므로 자동으로 페이지를 넘기며 받는다.
 번지 없이 동 전체를 받거나 대단지의 전유부·주택가격을 받으면 수만 건이
