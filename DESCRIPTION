@@ -1,0 +1,32 @@
+Package: BRHub.molit
+Type: Package
+Title: MOLIT Building Register (건축물대장) Downloader
+Version: 0.1.0
+Authors@R:
+    person("Derick S.", "Park", email = "soonmai@gmail.com",
+           role = c("aut", "cre"))
+Description: Downloads Korean building-register (건축물대장) records from the
+    Ministry of Land, Infrastructure and Transport (MOLIT) '건축HUB'
+    open API ('BldRgstHubService') on the public data portal. Supports all
+    ten operations (표제부, 총괄표제부, 기본개요, 층별개요, 부속지번,
+    전유공용면적, 오수정화시설, 주택가격, 전유부, 지역지구구역), looks up
+    시군구 / 법정동 codes from a plain Korean address, handles pagination,
+    and returns a tidy 'tibble'.
+License: MIT + file LICENSE
+URL: https://github.com/derickspark/BRHub.molit
+BugReports: https://github.com/derickspark/BRHub.molit/issues
+Encoding: UTF-8
+LazyData: false
+Depends:
+    R (>= 4.0)
+Imports:
+    httr2 (>= 1.0.0),
+    xml2,
+    tibble,
+    cli (>= 3.4.0)
+Suggests:
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
