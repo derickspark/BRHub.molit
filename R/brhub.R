@@ -140,7 +140,7 @@ brhub <- function(x = NULL, address = NULL, ...) {
   dots$type <- NULL
   has_codes <- !is.null(dots$sigungu_cd) && !is.null(dots$bjdong_cd)
   if (is.null(type)) {
-    if (!interactive()) {
+    if (!.is_interactive()) {
       stop("비대화형 환경에서는 `type` 을 직접 지정해야 합니다.", call. = FALSE)
     }
     tt <- brhub_types()
@@ -155,12 +155,12 @@ brhub <- function(x = NULL, address = NULL, ...) {
     type <- tt$type[pick]
   }
   if (is.null(address) && !has_codes) {
-    if (!interactive()) {
+    if (!.is_interactive()) {
       stop("비대화형 환경에서는 `address` 를 직접 지정해야 합니다.",
            call. = FALSE)
     }
     cli::cli_h2("[ 2 / 2 ] 주소")
-    address <- trimws(readline(
+    address <- trimws(.ask_line(
       "지번 주소 (예: 강남구 역삼동 736, 빈 입력=취소): "))
     if (!nzchar(address)) {
       cli::cli_alert_warning("취소되었습니다.")

@@ -15,6 +15,7 @@
     "brhub_set_key(\"MY_PUBLIC_DATA_PORTAL_KEY\")",
     "",
     "# 2) 주소로 건축물대장 조회",
+    "out <- brhub_bind()                            # 선택창: 데이터프레임·종류·옵션 입력",
     "out <- brhub_bind(df, address = \"주소\")        # 데이터프레임에 대장 붙이기",
     "df <- brhub()                                  # 메뉴로 종류·주소 입력",
     "df <- brhub_title(\"서울 강남구 역삼동 736\")     # 표제부",

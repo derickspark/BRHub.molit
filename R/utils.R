@@ -61,8 +61,22 @@
   x
 }
 
-# 번호 메뉴 (0 = 취소)
-.menu_prompt <- function(choices, prompt, max_attempts = 5L) {
+# 표준입력 한 줄 / 대화형 여부 — 테스트에서 가로챌 수 있도록 감싼다.
+.ask_line <- function(prompt) readline(prompt)
+.is_interactive <- function() interactive()
+
+# y/n 확인. 빈 입력은 default.
+.ask_yn <- function(prompt, default = TRUE) {
+  ans <- tolower(trimws(.ask_line(prompt)))
+  if (ans == "") return(default)
+  if (ans %in% c("y", "yes", "\uc608", "\u3147", "1")) return(TRUE)
+  if (ans %in% c("n", "no", "\uc544\ub2c8\uc624", "\u3134", "0")) return(FALSE)
+  default
+}
+
+# 번호 메뉴 (0 = 취소). default 가 있으면 빈 입력은 default.
+.menu_prompt <- function(choices, prompt, max_attempts = 5L,
+                         default = NULL) {
   for (i in seq_along(choices)) {
     cat(sprintf("  %2d: %s\n", i, choices[i]))
   }
@@ -70,14 +84,15 @@
   attempts <- 0L
   repeat {
     attempts <- attempts + 1L
-    val <- trimws(readline(prompt))
+    val <- trimws(.ask_line(prompt))
+    if (val == "" && !is.null(default)) return(as.integer(default))
     if (val == "" || val == "0") return(0L)
     n <- suppressWarnings(as.integer(val))
     if (!is.na(n) && n >= 1L && n <= length(choices)) return(n)
     cat(sprintf("  올바른 번호(1~%d, 0=취소)를 입력하세요.\n",
                 length(choices)))
     if (attempts >= max_attempts) {
-      cat("  입력 횟수 초과 — 취소합니다.\n")
+      cat("  입력 횟수 초과 \u2014 취소합니다.\n")
       return(0L)
     }
   }

@@ -7,10 +7,10 @@
 brhub_bind(
   data,
   address = NULL,
-  type = "title",
-  keep_empty = TRUE,
-  require_lot = TRUE,
-  max_rows = 1000,
+  type = NULL,
+  keep_empty = NULL,
+  require_lot = NULL,
+  max_rows = NULL,
   max_consecutive_fail = 5L,
   service_key = NULL,
   timeout = 30L,
@@ -19,20 +19,22 @@ brhub_bind(
 }
 \arguments{
 \item{data}{주소 열이 있는 데이터프레임. 문자 벡터를 주면 \code{address}
-열 하나짜리 데이터프레임으로 본다.}
+열 하나짜리 데이터프레임으로 본다. \strong{생략하면 선택창 모드}로
+들어가 작업공간의 데이터프레임 목록에서 고른다.}
 
 \item{address}{주소 열 이름. 생략하면 \code{주소}, \code{지번주소}, \code{소재지},
 \code{address}, \code{addr}, \code{plat_plc} 중 있는 열을 쓴다.}
 
-\item{type}{대장 종류 (\code{\link[=brhub_types]{brhub_types()}} 참고). 기본 \code{"title"} (표제부).
+\item{type}{대장 종류 (\code{\link[=brhub_types]{brhub_types()}} 참고). 생략하면 \code{"title"} (표제부).
 여러 개를 주면 종류별 \code{tibble} 을 담은 이름 붙은 리스트를 돌려준다.}
 
-\item{keep_empty}{\code{TRUE} (기본) 면 결과가 없거나 실패한 행도 남긴다.}
+\item{keep_empty}{\code{TRUE} (생략 시 기본) 면 결과가 없거나 실패한 행도 남긴다.}
 
-\item{require_lot}{\code{TRUE} (기본) 면 번지가 없는 주소는 조회하지 않는다.
+\item{require_lot}{\code{TRUE} (생략 시 기본) 면 번지가 없는 주소는 조회하지 않는다.
 번지 없는 주소는 동 전체 (수천 건) 를 받아 오기 때문이다.}
 
-\item{max_rows}{주소 하나당 최대 수신 행 수 (기본 1000).}
+\item{max_rows}{주소 하나당 최대 수신 행 수 (생략 시 1000, \code{Inf} 면
+제한 없음).}
 
 \item{max_consecutive_fail}{같은 오류로 연속 실패한 주소가 이 수에
 이르면 남은 조회를 중단한다 (기본 5, \code{0} 이면 끄기). 인증 오류나
@@ -58,11 +60,19 @@ brhub_bind(
 원래 행 옆에 붙여 하나의 \code{tibble} 로 돌려준다. 같은 주소는 한 번만
 조회한다.
 }
-\details{
+\section{선택창 모드}{
+
+인자 없이 \code{brhub_bind()} 만 실행하면 (대화형 세션에서) 다음을 차례로
+묻는다: (1) 데이터프레임 (2) 대장 종류 — 여러 개는 쉼표로 (3) 주소 열
+(4) 결과 없는 행 유지 여부 (5) 번지 없는 주소 처리 (6) 주소당 최대 건수,
+그리고 조회 계획을 보여 준 뒤 진행 여부를 확인한다. 미리 인자로 준
+항목은 묻지 않는다. \code{data} 를 주면 선택창 없이 기본값으로 바로 실행한다.
+
 한 주소에 대장이 여러 건이면 (한 필지에 건물 여러 동, 층별개요 등)
 원래 행이 그 수만큼 반복된다. 조회 결과가 없거나 실패한 행은 대장
 열이 \code{NA} 인 채로 남는다 (\code{keep_empty = FALSE} 면 뺀다).
 }
+
 \examples{
 \dontrun{
 brhub_set_key("...")
@@ -70,6 +80,7 @@ df <- data.frame(
   이름 = c("A", "B"),
   주소 = c("서울 강남구 역삼동 736", "서울특별시 강남구 대치동 316번지")
 )
+out <- brhub_bind()                         # 선택창으로 모두 입력
 out <- brhub_bind(df)                       # 표제부
 out <- brhub_bind(df, type = "recap_title") # 총괄표제부
 out <- brhub_bind(df, address = "주소", type = c("title", "jijigu"))
