@@ -102,6 +102,7 @@ test_that("multiple types return a named list; brhub(df) dispatches", {
 })
 
 test_that("repeated identical API errors abort the batch", {
+  withr::local_options(BRHub.molit.retries = 0L)
   calls <- 0L
   err <- paste0(
     '<?xml version="1.0"?><OpenAPI_ServiceResponse><cmmMsgHeader>',

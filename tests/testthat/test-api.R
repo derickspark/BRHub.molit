@@ -142,3 +142,44 @@ test_that("key helpers: set/get and rtdown fallback", {
   })
   expect_error(brhub_set_key(""), "비어있지 않은")
 })
+
+test_that("transient failures (DNS, 503) are retried", {
+  waits <- numeric(0)
+  testthat::local_mocked_bindings(.sleep = function(secs) {
+    waits <<- c(waits, secs)
+  })
+  calls <- 0L
+  testthat::local_mocked_bindings(
+    req_perform = function(req, ...) {
+      calls <<- calls + 1L
+      if (calls == 1L) stop("Could not resolve host: apis.data.go.kr")
+      if (calls == 2L) return(.resp("Service Unavailable", status = 503L))
+      .resp(.xml_body(1L, 1L))
+    },
+    .package = "httr2")
+  df <- brhub_title("강남구 역삼동 736", service_key = "K", verbose = FALSE)
+  expect_equal(nrow(df), 1L)
+  expect_equal(calls, 3L)
+  expect_equal(waits, c(2, 5))
+})
+
+test_that("persistent network failure gives a clear message; auth is not retried", {
+  testthat::local_mocked_bindings(.sleep = function(secs) NULL)
+  calls <- 0L
+  testthat::local_mocked_bindings(
+    req_perform = function(req, ...) {
+      calls <<- calls + 1L
+      stop("Could not resolve host: apis.data.go.kr")
+    },
+    .package = "httr2")
+  expect_error(
+    brhub_title("강남구 역삼동 736", service_key = "K", verbose = FALSE),
+    "네트워크 오류.*Could not resolve host.*2회 재시도")
+  expect_equal(calls, 3L)
+  withr::local_options(BRHub.molit.retries = 0L)
+  calls <- 0L
+  expect_error(
+    brhub_title("강남구 역삼동 736", service_key = "K", verbose = FALSE),
+    "네트워크 오류")
+  expect_equal(calls, 1L)
+})

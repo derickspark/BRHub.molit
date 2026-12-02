@@ -60,19 +60,78 @@ brhub_types <- function() {
   )
 }
 
-# 한 페이지 호출 → list(rows = list of named chr, total = int)
-.fetch_page <- function(op, query, service_key, page, timeout = 30L) {
+# 잠깐 뒤 다시 하면 풀릴 수 있는 오류 (네트워크 끊김, 서버 일시 오류 등).
+.stop_transient <- function(msg) {
+  stop(structure(
+    class = c("brhub_transient", "error", "condition"),
+    list(message = msg, call = NULL)
+  ))
+}
+
+.sleep <- function(secs) Sys.sleep(secs)
+
+# fn() 을 실행하고, 일시적 오류면 잠깐 쉬었다가 다시 시도한다.
+.with_retry <- function(fn, retries = 2L, waits = c(2, 5, 10)) {
+  retries <- suppressWarnings(as.integer(retries %||% 0L))
+  if (is.na(retries) || retries < 0L) retries <- 0L
+  attempt <- 0L
+  repeat {
+    attempt <- attempt + 1L
+    out <- tryCatch(fn(), brhub_transient = function(e) e)
+    if (!inherits(out, "brhub_transient")) return(out)
+    if (attempt > retries) {
+      msg <- conditionMessage(out)
+      if (retries > 0L) {
+        msg <- sprintf("%s (%d회 재시도 후에도 실패)", msg, retries)
+      }
+      stop(msg, call. = FALSE)
+    }
+    .sleep(waits[min(attempt, length(waits))])
+  }
+}
+
+.body_snippet <- function(body, n = 120L) {
+  if (length(body) == 0L) return("")
+  txt <- tryCatch(rawToChar(body[seq_len(min(length(body), 600L))]),
+                  error = function(e) "")
+  txt <- iconv(txt, "UTF-8", "UTF-8", sub = "")
+  if (is.na(txt)) return("")
+  txt <- gsub("<[^>]*>", " ", txt)
+  txt <- trimws(gsub("[[:space:]]+", " ", txt))
+  substr(txt, 1L, n)
+}
+
+# 한 페이지 호출 (일시적 오류는 재시도) → list(rows, total)
+.fetch_page <- function(op, query, service_key, page, timeout = 30L,
+                        retries = getOption("BRHub.molit.retries", 2L)) {
+  .with_retry(
+    function() .fetch_page_once(op, query, service_key, page, timeout),
+    retries = retries
+  )
+}
+
+.fetch_page_once <- function(op, query, service_key, page, timeout = 30L) {
   req <- httr2::request(paste0(.BASE_URL, "/", op))
   req <- do.call(httr2::req_url_query, c(
     list(req, serviceKey = service_key),
     query,
     list(pageNo = as.character(page), numOfRows = as.character(.PAGE_SIZE))
   ))
-  req <- httr2::req_user_agent(req, "R-BRHub.molit/0.2.0")
+  req <- httr2::req_user_agent(req, "R-BRHub.molit/0.2.1")
   req <- httr2::req_timeout(req, as.numeric(timeout))
   req <- httr2::req_error(req, is_error = function(resp) FALSE)
 
-  resp <- httr2::req_perform(req)
+  # 인터넷 끊김·DNS 실패·타임아웃은 요청 자체가 실패한다.
+  resp <- tryCatch(
+    httr2::req_perform(req),
+    error = function(e) {
+      detail <- conditionMessage(e)
+      if (!is.null(e$parent)) detail <- conditionMessage(e$parent)
+      detail <- trimws(gsub("[[:space:]]+", " ", detail))
+      .stop_transient(sprintf(
+        "네트워크 오류 \u2014 인터넷/DNS 연결을 확인하세요: %s", detail))
+    }
+  )
   status <- httr2::resp_status(resp)
   body <- if (httr2::resp_has_body(resp)) {
     httr2::resp_body_raw(resp)
@@ -82,15 +141,14 @@ brhub_types <- function() {
   # 인증 오류는 HTTP 4xx + XML 본문으로 오므로 본문을 먼저 읽는다.
   doc <- tryCatch(
     if (length(body) > 0L) xml2::read_xml(body) else NULL,
-    error = function(e) {
-      if (status >= 400L) return(NULL)
-      stop(sprintf("응답 XML 파싱 실패: %s", conditionMessage(e)),
-           call. = FALSE)
-    }
+    error = function(e) NULL
   )
   if (is.null(doc)) {
-    if (status >= 400L) stop(sprintf("HTTP %d", status), call. = FALSE)
-    stop("응답 본문이 비어 있습니다.", call. = FALSE)
+    # XML 이 아닌 응답: 관문의 차단·과부하(503)·점검 화면 등.
+    snip <- .body_snippet(body)
+    .stop_transient(sprintf(
+      "HTTP %d%s \u2014 서버가 XML 이 아닌 응답을 보냈습니다 (일시적 과부하·점검일 수 있음).",
+      status, if (nzchar(snip)) sprintf(" [%s]", snip) else ""))
   }
 
   rr <- xml2::xml_text(
@@ -99,11 +157,16 @@ brhub_types <- function() {
     err <- xml2::xml_text(xml2::xml_find_first(doc, ".//cmmMsgHeader/errMsg"))
     auth <- xml2::xml_text(
       xml2::xml_find_first(doc, ".//cmmMsgHeader/returnAuthMsg"))
-    stop(sprintf("건축HUB API 오류 (HTTP %d, 코드=%s): %s / %s%s",
-                 status, rr,
-                 if (is.na(err)) "" else err,
-                 if (is.na(auth)) "" else auth,
-                 .auth_hint(rr)), call. = FALSE)
+    msg <- sprintf("건축HUB API 오류 (HTTP %d, 코드=%s): %s / %s%s",
+                   status, rr,
+                   if (is.na(err)) "" else err,
+                   if (is.na(auth)) "" else auth,
+                   .auth_hint(rr))
+    if (rr %in% c("01", "1", "04", "4", "05", "5")) .stop_transient(msg)
+    stop(msg, call. = FALSE)
+  }
+  if (status %in% c(429L, 500L, 502L, 503L, 504L)) {
+    .stop_transient(sprintf("HTTP %d", status))
   }
   if (status >= 400L) stop(sprintf("HTTP %d", status), call. = FALSE)
 
